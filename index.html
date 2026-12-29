@@ -17,7 +17,7 @@
 <script src="config.js"></script><script src="commun.js"></script><script src="api.js"></script><script src="qrcode.js"></script><script src="jspdf.umd.min.js"></script><script>
 const $=id=>document.getElementById(id);
 $('local').hidden=location.protocol!=='file:';
-function lien(i){const u=new URL('ticket.html',location.href);u.hash='i='+i.id;return u.href;}
+function lien(i){const u=new URL('ticket.html',location.href);u.pathname=u.pathname.replace(/\/{2,}/g,'/');u.hash='i='+i.id;return u.href;}
 function bouton(texte,href){const a=el('a',texte,'btn');a.href=href;return a;}
 let l=[];
 const signaler=e=>{$('erreur').textContent='Échec : '+e.message+'. Vérifiez votre connexion.';$('erreur').hidden=false;};
