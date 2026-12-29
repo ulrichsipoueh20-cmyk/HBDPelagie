@@ -14,13 +14,12 @@ function dessinerTicket(c,img,nom,url){
   for(let r=0;r<nb;r++)for(let k=0;k<nb;k++)if(q.isDark(r,k))x.fillRect(x0+(k+4)*px,y0+(r+4)*px,px,px);
 }
 function creerPDF(c,url){
-  const h=210*c.height/c.width,d=new jspdf.jsPDF({orientation:'landscape',unit:'mm',format:[210,h+18]});
+  const h=210*c.height/c.width,d=new jspdf.jsPDF({orientation:'landscape',unit:'mm',format:[210,h+14]});
   d.addImage(c.toDataURL('image/jpeg',0.92),'JPEG',0,0,210,h);
-  d.setFillColor(162,13,27);d.rect(0,h,210,18,'F');
+  d.setFillColor(162,13,27);d.rect(0,h,210,14,'F');
   d.setTextColor(255,255,255);d.setFontSize(13);
-  d.text('Cliquez ici pour voir votre billet en ligne et confirmer votre présence',105,h+8,{align:'center'});
-  d.setTextColor(243,218,148);d.setFontSize(7);d.text(url,105,h+14,{align:'center'});
-  d.link(0,0,210,h+18,{url});
+  d.text('Cliquez ici pour voir votre billet en ligne et confirmer votre présence',105,h+7,{align:'center',baseline:'middle'});
+  d.link(0,0,210,h+14,{url});
   return d;
 }
 const date=v=>v?new Date(v).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}):'—';
