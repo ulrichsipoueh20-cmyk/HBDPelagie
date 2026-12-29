@@ -1,0 +1,16 @@
+INVITATIONS - 50 ANS DE MAMAN PELAGIE
+
+A FAIRE UNE SEULE FOIS
+1. Créez un projet gratuit sur https://supabase.com
+2. SQL Editor : collez tout configuration-supabase.sql, puis "Run". Copiez la clé secrète affichée.
+3. Dans config.js, collez l'adresse du projet et la clé "publishable" (jamais la clé "secret").
+4. Envoyez TOUS les fichiers sur GitHub (ils sont tous au même endroit).
+5. Sur votre iPhone, dans Safari, ouvrez une fois votre lien secret :
+   https://VOTRE-SITE/index.html#cle=VOTRE_CLE_SECRETE
+   Le téléphone s'en souvient. Ne partagez jamais ce lien et ne mettez pas la clé sur GitHub.
+6. Ajoutez les invités (ou touchez "Transférer..."), puis renvoyez les PDF.
+
+A SAVOIR
+- Si la page affiche "réservée à l'organisateur", rouvrez le lien secret.
+- Un projet gratuit Supabase peut être mis en pause après 7 jours de faible activité :
+  vérifiez le tableau de bord avant la fête.

@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#560710"><title>Votre invitation</title><link rel="stylesheet" href="style.css"></head>
+<body>
+<header class="entete simple"><div><h1>Votre invitation</h1></div></header>
+<main>
+<div id="ctrl" hidden><p id="etat" class="resultat" role="status"></p><button id="utiliser">Utiliser le billet : l’invité entre</button></div>
+<p id="intro" class="accueil"></p>
+<canvas id="c" role="img" aria-label="Billet d’invitation"></canvas>
+<button id="pdf" class="sec" disabled>Télécharger le PDF</button>
+<div id="rep" hidden><h2 class="centre">Serez-vous des nôtres ?</h2><div class="duo"><button id="oui">Je confirme</button><button id="non" class="sec">Je décline</button></div><p id="merci" class="centre" role="status"></p></div>
+</main>
+<nav hidden><a href="index.html">Invités</a><a href="liste.html">Liste</a><a href="scan.html">Contrôle</a></nav>
+<script src="config.js"></script><script src="commun.js"></script><script src="api.js"></script><script src="qrcode.js"></script><script src="jspdf.umd.min.js"></script><script>
+const id=new URLSearchParams(location.hash.slice(1)).get('i')||'';
+const $=i=>document.getElementById(i),c=$('c'),img=new Image();
+const url=location.href.split('#')[0]+'#i='+id;
+let invite=null,estAdmin=false;
+const echec=t=>{$('intro').textContent=t;c.hidden=$('pdf').hidden=true;$('rep').hidden=true;};
+async function demarrer(){
+  if(!configure())return echec('Site non configuré.');
+  try{estAdmin=await verifierAdmin();}catch{}
+  try{
+    if(!/^[a-f0-9]{8}-?([a-f0-9]{4}-?){3}[a-f0-9]{12}$/.test(id))throw 0;
+    invite=(await rpc('voir_invitation',{p_id:id}))[0];
+  }catch(e){if(e){echec('Impossible de charger le billet. Vérifiez votre connexion puis rechargez la page.');return;}}
+  if(estAdmin)controle();
+  if(!invite)return echec('Ce billet n’existe pas.');
+  $('intro').textContent=`Cher(e) ${invite.nom}, nous vous attendons le samedi 9 janvier 2027 à partir de 18 h, au Maak Hôtel Madelon.`;
+  img.onload=()=>{dessinerTicket(c,img,invite.nom,url);$('pdf').disabled=false;};img.src='fond.jpg';
+  if(!estAdmin)reponses();
+}
+function reponses(){
+  $('rep').hidden=false;
+  const r=invite.reponse;
+  $('oui').className=r==='non'?'sec':'';$('non').className=r==='non'?'':'sec';
+  $('oui').disabled=$('non').disabled=!!invite.entree;
+  $('merci').textContent=invite.entree?'Ce billet a déjà été utilisé à l’entrée.':r==='oui'?'Votre présence est confirmée. Merci !':r==='non'?'Votre refus est enregistré.':'';
+}
+async function repondre(r){
+  $('oui').disabled=$('non').disabled=true;
+  try{if(await rpc('repondre',{p_id:id,p_reponse:r}))invite.reponse=r;else invite=(await rpc('voir_invitation',{p_id:id}))[0];reponses();}
+  catch{reponses();$('merci').textContent='Réponse non envoyée. Vérifiez votre connexion et réessayez.';}
+}
+$('oui').onclick=()=>repondre('oui');$('non').onclick=()=>repondre('non');
+// Contrôle à l'entrée : administrateur connecté seulement
+function controle(){
+  const valide=invite&&!invite.entree;
+  $('ctrl').hidden=false;document.querySelector('nav').hidden=false;
+  $('etat').textContent=!invite?'INCONNU : entrée refusée':valide?'VALIDE : '+invite.nom:`INVALIDE : déjà utilisé par ${invite.nom} (${date(invite.entree)})`;
+  $('etat').className='resultat '+(valide?'oui':'non');
+  $('utiliser').hidden=!valide;
+}
+$('utiliser').onclick=async()=>{
+  $('utiliser').disabled=true;
+  try{
+    // ne modifie que si le billet n'a pas encore servi, même avec plusieurs portiers
+    const r=await modifier(id,{entree:new Date().toISOString()},'&entree=is.null');
+    invite=(await rpc('voir_invitation',{p_id:id}))[0];controle();
+    if(r.length){$('etat').textContent=`ENTRÉE ENREGISTRÉE : ${invite.nom}. Ce billet n’est plus valable.`;$('etat').className='resultat oui';}
+  }catch{$('etat').textContent='Non enregistré. Vérifiez la connexion et réessayez.';$('etat').className='resultat non';}
+  $('utiliser').disabled=false;
+};
+$('pdf').onclick=()=>creerPDF(c,url).save('Invitation.pdf');
+addEventListener('hashchange',()=>location.reload());
+demarrer();
+</script></body></html>

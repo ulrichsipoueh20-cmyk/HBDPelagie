@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#560710"><title>Invités — 50 ans de Maman Pelagie</title><link rel="stylesheet" href="style.css"></head>
+<body>
+<header class="entete"><div><img class="arche" src="portrait.jpg" alt="Maman Pelagie"><div><h1>Maman Pelagie</h1><p>Ses 50 ans<br>Samedi 9 janvier 2027</p></div></div></header>
+<main>
+<p id="local" class="alerte" hidden>Mettez d’abord le site en ligne : les liens créés depuis ce fichier ne marcheront pas chez vos invités.</p>
+<div class="chiffres"><div><b id="total">0</b>Invités</div><div><b id="n-oui">0</b>Confirmés</div><div><b id="n-non">0</b>Refus</div><div><b id="n-entres">0</b>Entrés</div></div>
+<h2>Ajouter un invité</h2>
+<form id="f" class="pile"><div class="duo"><div><label for="prenom">Prénom</label><input id="prenom" autocomplete="off"></div><div><label for="nom">Nom</label><input id="nom" autocomplete="off" required></div></div><button>Ajouter l’invité</button></form>
+<h2>Invitations</h2>
+<div id="liste"></div>
+<p id="erreur" class="alerte" hidden></p>
+<button type="button" class="sec" id="anciens" hidden>Transférer les invités enregistrés sur ce téléphone</button>
+
+</main>
+<nav><a href="index.html" aria-current=page>Invités</a><a href="liste.html">Liste</a><a href="scan.html">Contrôle</a></nav>
+<script src="config.js"></script><script src="commun.js"></script><script src="api.js"></script><script src="qrcode.js"></script><script src="jspdf.umd.min.js"></script><script>
+const $=id=>document.getElementById(id);
+$('local').hidden=location.protocol!=='file:';
+function lien(i){const u=new URL('ticket.html',location.href);u.hash='i='+i.id;return u.href;}
+function bouton(texte,href){const a=el('a',texte,'btn');a.href=href;return a;}
+let l=[];
+const signaler=e=>{$('erreur').textContent='Échec : '+e.message+'. Vérifiez votre connexion.';$('erreur').hidden=false;};
+async function charger(){l=await tous();$('erreur').hidden=true;afficher();}
+async function maj(id,champs){try{await modifier(id,champs);await charger();}catch(e){signaler(e);}}
+function afficher(){
+  const n=r=>l.filter(i=>i.reponse===r).length;
+  $('total').textContent=l.length;
+  $('n-oui').textContent=n('oui');$('n-non').textContent=n('non');$('n-entres').textContent=l.filter(i=>i.entree).length;
+  if(!l.length)return $('liste').replaceChildren(el('p','Aucun invité pour le moment. Ajoutez le premier ci-dessus.','vide'));
+  $('liste').replaceChildren(...l.map(i=>{
+    const d=el('article','','billet'),h=el('header'),p=el('div','','pile'),s=el('select'),duo=el('div','','duo');
+    for(const [v,t] of [['attente','Réponse : en attente'],['oui','Réponse : confirmé'],['non','Réponse : refusé']])s.add(new Option(t,v));
+    s.value=i.reponse;s.setAttribute('aria-label','Réponse de '+i.nom);s.onchange=()=>maj(i.id,{reponse:s.value});
+    h.append(el('div',i.nom,'nom'),el('p',STATUT[i.reponse],'statut '+i.reponse),el('p',i.entree?'Entré le '+date(i.entree):i.envoye?'Envoyé le '+date(i.envoye):'Pas encore envoyé','etat'));
+    const envoi=el('button','Envoyer le PDF sur WhatsApp');envoi.onclick=()=>envoyer(i);
+    const voir=bouton('Voir le billet',lien(i));voir.classList.add('sec');
+    const x=el('button','Supprimer','lien');
+    x.onclick=()=>{if(confirm('Supprimer cet invité ?'))admin('/rest/v1/invites?id=eq.'+i.id,{methode:'DELETE'}).then(charger).catch(signaler);};
+    duo.append(voir,s);p.append(envoi,duo,x);d.append(h,p);
+    return d;
+  }));
+}
+// l'image est chargée d'avance : le partage doit suivre immédiatement le clic
+const fond=new Image();fond.src='fond.jpg';
+async function envoyer(i){
+  if(location.protocol==='file:')return alert('Mettez d’abord le site en ligne.');
+  if(!fond.complete||!fond.naturalWidth)return alert('Image en cours de chargement, réessayez.');
+  const c=el('canvas'),url=lien(i);dessinerTicket(c,fond,i.nom,url);
+  const nomFichier='Invitation '+i.nom.replace(/[^\p{L}\p{N} _-]/gu,'')+'.pdf';
+  const fichier=new File([creerPDF(c,url).output('blob')],nomFichier,{type:'application/pdf'});
+  if(navigator.canShare&&navigator.canShare({files:[fichier]})){
+    try{await navigator.share({files:[fichier]});maj(i.id,{envoye:new Date().toISOString()});return;}catch(e){if(e.name==='AbortError')return;}
+  }
+  const a=el('a');a.href=URL.createObjectURL(fichier);a.download=nomFichier;a.click();
+  alert('Le PDF est téléchargé. Joignez-le dans WhatsApp avec le trombone, puis « Document ».');
+}
+$('f').onsubmit=async e=>{
+  e.preventDefault();
+  const nom=($('prenom').value.trim()+' '+$('nom').value.trim().toUpperCase()).trim();if(!nom)return;
+  const b=e.submitter;b.disabled=true;
+  try{await admin('/rest/v1/invites',{methode:'POST',corps:{nom}});$('f').reset();await charger();}catch(err){signaler(err);}
+  b.disabled=false;
+};
+const anciens=JSON.parse(localStorage.getItem('invites-pelagie')||'[]');
+$('anciens').hidden=!anciens.length;
+$('anciens').onclick=async()=>{
+  try{
+    const deja=new Set((await tous()).map(i=>i.id.replace(/-/g,'')));
+    const neufs=anciens.filter(i=>!deja.has(i.id)).map(i=>({id:i.id,nom:i.nom,reponse:i.reponse}));
+    if(neufs.length)await admin('/rest/v1/invites',{methode:'POST',corps:neufs});
+    localStorage.removeItem('invites-pelagie');$('anciens').hidden=true;await charger();
+  }catch(e){signaler(e);}
+};
+exigerAdmin().then(()=>{charger().catch(signaler);actualiser(charger);});
+</script></body></html>

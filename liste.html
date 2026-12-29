@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#560710"><title>Liste des invités</title><link rel="stylesheet" href="style.css"></head>
+<body>
+<header class="entete simple"><div><h1>Nos invités</h1></div></header>
+<main>
+<h2 id="total"></h2>
+<ol class="rang" id="corps"></ol>
+</main>
+<nav><a href="index.html">Invités</a><a href="liste.html" aria-current=page>Liste</a><a href="scan.html">Contrôle</a></nav>
+<script src="config.js"></script><script src="commun.js"></script><script src="api.js"></script><script>
+async function afficher(){
+  const l=(await tous()).reverse(); // ordre d'ajout
+  document.getElementById('total').textContent=`${l.length} invité${l.length>1?"s":""}`;
+  const corps=document.getElementById('corps');
+  if(!l.length)return corps.replaceChildren(el('p','Aucun invité pour le moment.','vide'));
+  corps.replaceChildren(...l.map(i=>{
+    const li=el('li'),d=el('div');
+    d.append(el('div',i.nom,'nom'),el('div',STATUT[i.reponse],'statut '+i.reponse),el('small','Ajouté le '+date(i.cree)),el('small','Envoyé le '+date(i.envoye)),el('small',i.entree?'Entré le '+date(i.entree):''));
+    li.append(d);return li;
+  }));
+}
+exigerAdmin().then(()=>{afficher();actualiser(afficher);});
+</script></body></html>
